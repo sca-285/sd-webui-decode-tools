@@ -26,11 +26,13 @@ Choose how a finished latent is decoded into an image in **Forge, reForge and Fo
 
 ## Compatibility
 
-| Model family | Forge | reForge | Forge Neo |
-|---|---|---|---|
-| SD 1.x and SDXL | Yes | Yes | Yes |
-| Flux | Not supported by this package | Yes | Yes |
-| Other image models | Not supported by this package | Not supported by this package | Supported by the tiled decoder where the WebUI backend provides the required path |
+| Model family | Forge | reForge (Gradio 6, `comfy/` backend) | reForge (older, `ldm_patched`) | Forge Neo |
+|---|---|---|---|---|
+| SD 1.x and SDXL | Yes | Yes | Yes | Yes |
+| Flux | Not supported by this package | Yes | Yes | Yes |
+| Other image models | Not supported by this package | Supported by the tiled decoder | Not supported by this package | Supported by the tiled decoder where the WebUI backend provides the required path |
+
+On the Gradio 6 reForge, TAESD covers SD 1.x and SDXL only (the WebUI's TAESD takes 4-channel latents).
 
 TAESD availability is model-specific. If no compatible decoder is available or loading fails, the extension reports the reason in the console and falls back to the full VAE. TAESD is for still images only.
 

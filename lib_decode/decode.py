@@ -14,7 +14,9 @@ does it). Two decoders:
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
+import os
 import sys
 
 import torch
@@ -25,18 +27,52 @@ TAESD = "TAESD (fast)"
 DECODERS = [FULL, TILED, TAESD]
 
 
-def host():
-    if importlib.util.find_spec("ldm_patched") is not None:
-        return "reforge"
+def _find(name):
     try:
-        if importlib.util.find_spec("backend.nn.wan") is not None:
-            return "neo"
+        return importlib.util.find_spec(name)
     except Exception:
-        pass
+        return None
+
+
+def _in_webui(spec):
+    """True when the package lives inside the WebUI folder, not in site-packages."""
+    origin = getattr(spec, "origin", None) or next(iter(getattr(spec, "submodule_search_locations", None) or []), None)
+    if not origin:
+        return False
+    try:
+        from modules import paths
+        root = os.path.realpath(paths.script_path)
+    except Exception:
+        return True
+    return os.path.realpath(origin).startswith(root + os.sep)
+
+
+_HOST = None
+
+
+def host():
+    """forge, neo, reforge (ldm_patched backend) or reforge-comfy (reForge with vendored ComfyUI, Gradio 6)."""
+    global _HOST
+    if _HOST is None:
+        _HOST = _detect()
+    return _HOST
+
+
+def _detect():
+    # New reForge ships ComfyUI as `comfy/` beside `modules_forge/`; ldm_patched and backend are gone.
+    spec = _find("comfy")
+    if (spec is not None and _find("modules_forge") is not None and _find("backend") is None
+            and _find("ldm_patched") is None and _in_webui(spec)):
+        return "reforge-comfy"
+    if _find("ldm_patched") is not None:
+        return "reforge"
+    if _find("backend.nn.wan") is not None:
+        return "neo"
     return "forge"
 
 
-ALLOWED = {"forge": {"sd1", "sdxl"}, "reforge": {"sd1", "sdxl", "flux"}, "neo": None}   # None: all
+ALLOWED = {"forge": {"sd1", "sdxl"}, "reforge": {"sd1", "sdxl", "flux"}, "reforge-comfy": None,
+           "neo": None}   # None: all
 FAMILY_NAMES = {"sd1": "SD 1.x", "sdxl": "SDXL", "flux": "Flux", "flux2": "Flux 2", "wan": "Wan / Qwen",
                 "other": "this model"}
 
@@ -84,9 +120,14 @@ def supported(sd_model):
 def _tiled_scale(vae):
     mod = sys.modules.get(type(vae).__module__)
     fn = getattr(mod, "tiled_scale", None)
-    if fn is None:
-        from ldm_patched.modules.utils import tiled_scale as fn   # reForge keeps it in utils
-    return fn
+    if fn is not None:
+        return fn
+    for name in ("comfy.utils", "ldm_patched.modules.utils"):   # reForge keeps it in utils
+        try:
+            return importlib.import_module(name).tiled_scale
+        except (ImportError, AttributeError):
+            continue
+    raise ImportError("tiled_scale not found in this WebUI")
 
 
 def _load(vae):
@@ -159,8 +200,10 @@ def taesd_available(sd_model, samples):
     if not name:
         return "no TAESD decoder exists for this model"
     h = host()
-    if h == "reforge" and samples.shape[1] != 4:
+    if h in ("reforge", "reforge-comfy") and samples.shape[1] != 4:
         return "this WebUI's TAESD handles 4-channel latents only"
+    if h == "reforge-comfy" and name not in ("taesd_decoder", "taesdxl_decoder"):
+        return f"this WebUI has no {name}"
     if h == "forge" and name not in ("taesd_decoder", "taesdxl_decoder", "taesd3_decoder", "taef1_decoder"):
         return f"this WebUI has no {name}"
     return None

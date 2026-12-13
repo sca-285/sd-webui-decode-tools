@@ -25,6 +25,7 @@ KEYS = {"decoder": "Decode with", "tile": "Decode tile", "overlap": "Decode over
 DEFAULTS = {"decoder": decode.FULL, "tile": 1024, "overlap": 128, "seamfree": False}
 
 SUPPORT = {"forge": "SD 1.x and SDXL.", "reforge": "SD 1.x, SDXL and Flux.",
+           "reforge-comfy": "all image models (TAESD: SD 1.x and SDXL).",
            "neo": "all image models (TAESD: where the WebUI has one for the model)."}
 
 
