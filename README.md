@@ -2,6 +2,8 @@
 
 Choose how a finished latent is decoded into an image in **Forge, reForge and Forge Neo**. Decode Tools provides the usual full VAE decode, a tiled VAE decode for large images, and the fast TAESD decoder where the loaded model and WebUI support it.
 
+<img src="docs/panel.webp" width="560" alt="The Decode Tools panel with Tiled VAE chosen">
+
 ## Quick start
 
 1. Enable **Decode Tools** in the generation panel.
